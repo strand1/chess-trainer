@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chess Trainer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ range(100000, 999999) | random }}">
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header>
+            <h1>Chess Trainer</h1>
+            <p class="subtitle">Play through your games, try alternate lines</p>
+            <div class="theme-picker">
+                <span class="theme-dot dark active" data-theme="theme-dark" title="Dark (default)"></span>
+                <span class="theme-dot green" data-theme="theme-green" title="Green board"></span>
+                <span class="theme-dot blue" data-theme="theme-blue" title="Blue board"></span>
+            </div>
+        </header>
+
+        <!-- Game Browser View -->
+        <div id="game-browser" class="view active">
+            <div class="browser-header">
+                <h2>Select a Game</h2>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <button id="btn-download-toggle" class="btn btn-secondary">↓ Download</button>
+                    <select id="game-filter" style="background:#1a1a2e;color:#e0e0e0;border:1px solid #333;border-radius:4px;padding:6px 10px;font-size:0.85rem;">
+                        <option value="all">All Games</option>
+                        <option value="losses">My Losses</option>
+                        <option value="wins">My Wins</option>
+                        <option value="draws">Draws</option>
+                    </select>
+                    <select id="group-mode" style="background:#1a1a2e;color:#e0e0e0;border:1px solid #333;border-radius:4px;padding:6px 8px;font-size:0.85rem;">
+                        <option value="month">By Month</option>
+                        <option value="week">By Week</option>
+                        <option value="day">By Day</option>
+                    </select>
+                    <label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;color:#888;cursor:pointer;">
+                        <input type="checkbox" id="toggle-abandoned" style="cursor:pointer;" />
+                        Show abandoned
+                    </label>
+                    <button id="btn-refresh-games" class="btn btn-secondary">Refresh Games</button>
+                </div>
+            </div>
+
+            <!-- Download Section -->
+            <div id="download-section" style="display:none; margin-bottom:20px; padding:16px; background:#16213e; border-radius:6px;">
+                <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
+                    <div>
+                        <label style="display:block; font-size:0.8rem; color:#888; margin-bottom:4px;">Chess.com Username</label>
+                        <input id="download-username" type="text" value="dstrand17"
+                               style="padding:6px 10px; background:#1a1a2e; border:1px solid #333; border-radius:4px; color:#e0e0e0; width:180px;" />
+                    </div>
+                    <div style="display:flex; flex-direction:column;">
+                        <label style="display:block; font-size:0.8rem; color:#888; margin-bottom:4px;">Download Presets</label>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button class="preset-btn btn btn-small" data-preset="this_month">This Month</button>
+                            <button class="preset-btn btn btn-small" data-preset="last_7_days">Last 7 Days</button>
+                            <button class="preset-btn btn btn-small" data-preset="today">Today</button>
+                            <button class="preset-btn btn btn-small preset-selected" data-preset="last_n">Last N</button>
+                        </div>
+                    </div>
+                    <div id="last-n-input" style="display:flex; gap:6px; align-items:center;">
+                        <label style="font-size:0.8rem; color:#888;">Count:</label>
+                        <input id="download-count" type="number" value="20" min="1" max="500"
+                               style="padding:6px 10px; background:#1a1a2e; border:1px solid #333; border-radius:4px; color:#e0e0e0; width:70px;" />
+                    </div>
+                    <button id="btn-download-start" class="btn btn-primary">↓ Download</button>
+                </div>
+                <div id="download-progress" style="margin-top:12px; display:none;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <span id="download-status" style="font-size:0.85rem; color:#ccc;"></span>
+                        <span id="download-count-display" style="font-size:0.85rem; color:#e94560;"></span>
+                    </div>
+                    <div style="width:100%; height:6px; background:#1a1a2e; border-radius:3px; overflow:hidden;">
+                        <div id="download-bar" style="width:0%; height:100%; background:#e94560; transition:width 0.3s;"></div>
+                    </div>
+                </div>
+                <div id="download-result" style="margin-top:10px; font-size:0.85rem; color:#4ade80; display:none;"></div>
+            </div>
+
+            <div id="games-list" class="games-table"></div>
+            <p id="no-games-msg" class="empty-state" style="display:none;">
+                No games found. Download games from Chess.com using the button above.
+            </p>
+        </div>
+
+        <!-- Trainer View -->
+        <div id="trainer-view" class="view">
+            <div class="trainer-header">
+                <button id="btn-back" class="btn btn-secondary">← Back to Games</button>
+                <div id="game-info"></div>
+            </div>
+
+            <!-- AI Coach (top of the view) -->
+                <div class="ai-summary-section">
+                    <div class="summary-header">
+                        <h3>AI Game Review</h3>
+                        <button id="btn-ai-summary" class="btn btn-primary btn-small">🧠 AI Coach</button>
+                    </div>
+                    <div id="summary-ai" class="summary-ai" style="display:none;">
+                        <div id="summary-ai-text" class="summary-ai-text"></div>
+                    </div>
+                </div>
+
+                <div class="trainer-layout">
+                    <!-- Left: Board -->
+                    <div class="board-panel">
+                        <div id="chessboard" class="chessboard">
+                            <div class="board-grid" id="board-grid"></div>
+                            <svg id="arrows-svg" class="board-arrows" xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                                        <path d="M0,0 L8,3 L0,6 Z" fill="rgba(59,130,246,0.8)"/>
+                                    </marker>
+                                    <marker id="arrow-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                                        <path d="M0,0 L8,3 L0,6 Z" fill="rgba(34,197,94,0.8)"/>
+                                    </marker>
+                                </defs>
+                            </svg>
+                        </div>
+                        <div class="controls-bar">
+                            <button id="btn-first" class="btn btn-small" title="First move">⏮</button>
+                            <button id="btn-prev" class="btn btn-small" title="Previous move">◀</button>
+                            <button id="btn-next" class="btn btn-small" title="Next move">▶</button>
+                            <button id="btn-last" class="btn btn-small" title="Last move">⏭</button>
+                            <span class="separator">|</span>
+                            <button id="btn-flip-board" class="btn btn-secondary btn-small" title="Flip board orientation">↕ Flip</button>
+                            <span class="separator">|</span>
+                            <button id="btn-next-blunder" class="btn btn-accent btn-small" title="Jump to next blunder/mistake" style="background:#f59e0b;color:#000;">⚡ Next Blunder</button>
+                        </div>
+                    </div>
+
+                    <!-- Center: Move History -->
+                    <div class="moves-panel">
+                        <h3>Move History <span id="move-list-hint" style="font-size:0.75rem; color:#888; font-weight:normal;">(hover for engine analysis)</span></h3>
+                        <div id="move-list" class="move-list"></div>
+                    </div>
+
+                    <!-- Right: Commentary -->
+                    <div class="commentary-panel">
+                        <h3>Analysis</h3>
+                        <div id="eval-display" class="eval-display">
+                            <span id="eval-score">--</span>
+                            <span id="eval-quality"></span>
+                        </div>
+                        <div id="commentary-text" class="commentary-text">
+                            Select a game to begin.
+                        </div>
+                        <div id="divergence-actions" class="divergence-actions" style="display:none;">
+                            <button id="btn-continue-line" class="btn btn-primary">Continue my line</button>
+                            <button id="btn-back-to-game" class="btn btn-secondary">Back to game</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- App JS (vanilla, no dependencies) -->
+    <script>const APP_USERNAME = "{{ username }}";</script>
+    <script src="{{ url_for('static', filename='trainer.js') }}?v={{ range(100000, 999999) | random }}"></script>
+</body>
+</html>
